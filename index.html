@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FitnessLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1C2430;
+    --bg: #EDEFEB;
+    --card: #FFFFFF;
+    --mute: #8A9099;
+    --line: #DCDFD9;
+    --rouge: #C22F2A;
+    --bleu: #1E4F9C;
+    --jaune: #D9A400;
+    --vert: #2E7D4F;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Archivo', system-ui, sans-serif;
+    min-height: 100vh;
+    padding-bottom: 90px;
+  }
+  .container { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+  .display { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+  .card { background: var(--card); border-radius: 14px; border: 1px solid var(--line); overflow: hidden; }
+  .header { padding: 28px 0 18px; }
+  .header .eyebrow { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 13px; color: var(--mute); font-weight: 700; letter-spacing: 0.04em; }
+  .header h1 { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; font-size: 38px; font-weight: 800; line-height: 1; margin-top: 2px; }
+  .header .sub { color: var(--mute); font-size: 14px; margin-top: 6px; }
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; padding: 10px 8px; border-radius: 8px; border: 1.5px solid var(--line);
+    background: #FAFBF9; font-size: 16px; font-weight: 600; text-align: center;
+    color: var(--ink); outline: none; font-family: inherit;
+  }
+  input::placeholder { color: #B9BEC4; font-weight: 500; }
+  button { font-family: inherit; cursor: pointer; }
+  button:active { opacity: 0.85; }
+  .btn { border: none; border-radius: 10px; padding: 12px 18px; font-weight: 700; font-size: 15px; color: #fff; background: var(--ink); }
+  .btn-outline { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+    border-top: 1px solid var(--line); display: flex; max-width: 560px; margin: 0 auto; z-index: 40;
+  }
+  .nav button {
+    flex: 1; padding: 12px 4px; background: none; border: none;
+    font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em;
+    font-size: 13px; color: var(--mute); font-weight: 500; border-top: 3px solid transparent;
+  }
+  .nav button.active { color: var(--ink); font-weight: 800; border-top-color: var(--ink); }
+  .toast {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 20px; border-radius: 24px;
+    font-size: 14px; font-weight: 600; z-index: 50; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    white-space: nowrap;
+  }
+  .seance-card { display: flex; align-items: stretch; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; }
+  .seance-bar { width: 8px; flex-shrink: 0; }
+  .set-grid { display: grid; grid-template-columns: 24px 92px 1fr 1fr; gap: 8px; align-items: center; }
+  .set-header { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; color: var(--mute); font-weight: 700; font-size: 11px; }
+  .input-wrap { position: relative; }
+  .input-unit { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--mute); pointer-events: none; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(28,36,48,0.55); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .link-btn { background: none; border: none; color: var(--mute); font-size: 12px; text-decoration: underline; padding: 0; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<div id="app"></div>
+<div class="nav" id="nav"></div>
+<div id="toast-zone"></div>
+<div id="modal-zone"></div>
+
+<script>
+// ============ PROGRAMME ============
+const COLORS = { rouge: "#C22F2A", bleu: "#1E4F9C", jaune: "#D9A400", vert: "#2E7D4F" };
+
+const PROGRAM = [
+  { id: "s1", nom: "Séance 1", focus: "Pectoraux + Quadriceps", color: COLORS.rouge, exos: [
+    { id: "dc_machine", nom: "Développé couché machine", series: 4, reps: "6-10" },
+    { id: "di_machine", nom: "Développé incliné machine", series: 3, reps: "8-12" },
+    { id: "butterfly", nom: "Butterfly", series: 3, reps: "12-15" },
+    { id: "leg_press", nom: "Leg press", series: 3, reps: "8-12" },
+    { id: "leg_ext", nom: "Leg extension", series: 3, reps: "12-15", note: "Dernière série à l'échec" },
+    { id: "triceps_barre", nom: "Triceps poulie barre", series: 3, reps: "10-12" },
+  ]},
+  { id: "s2", nom: "Séance 2", focus: "Dos + Ischios", color: COLORS.bleu, exos: [
+    { id: "sdt", nom: "Soulevé de terre", series: 4, reps: "5-8", note: "Jamais à l'échec, garder 2 reps en réserve" },
+    { id: "tirage_v", nom: "Tirage vertical", series: 3, reps: "8-12" },
+    { id: "tirage_h", nom: "Tirage horizontal poulie basse", series: 3, reps: "10-12" },
+    { id: "nautilus", nom: "Nautilus dos", series: 3, reps: "12-15" },
+    { id: "leg_curl", nom: "Leg curl", series: 3, reps: "10-15", note: "Dernière série à l'échec" },
+    { id: "curl_barre", nom: "Curl barre", series: 3, reps: "8-12" },
+  ]},
+  { id: "s3", nom: "Séance 3", focus: "Épaules + Bras + Mollets", color: COLORS.jaune, exos: [
+    { id: "dev_assis", nom: "Développé assis machine", series: 4, reps: "8-12" },
+    { id: "elev_lat", nom: "Élévations latérales", series: 3, reps: "12-20" },
+    { id: "facepull", nom: "Facepull poulie", series: 3, reps: "15-20" },
+    { id: "mollets", nom: "Mollets assis machine", series: 4, reps: "10-15", note: "Pause 2 sec en bas" },
+    { id: "curl_halt", nom: "Curl biceps haltère", series: 3, reps: "10-12" },
+    { id: "curl_marteau", nom: "Curl marteau haltère", series: 3, reps: "10-12", note: "Dernière série à l'échec" },
+    { id: "triceps_tete", nom: "Extension triceps derrière la tête", series: 3, reps: "10-15" },
+  ]},
+  { id: "s4", nom: "Séance 4", focus: "Pectoraux bis + Jambes mixte + Dos léger", color: COLORS.vert, exos: [
+    { id: "di_machine", nom: "Développé incliné machine", series: 4, reps: "8-12" },
+    { id: "dev_decline", nom: "Développé décliné machine", series: 3, reps: "10-12" },
+    { id: "leg_press_haut", nom: "Leg press pieds hauts", series: 3, reps: "10-15" },
+    { id: "leg_curl", nom: "Leg curl", series: 2, reps: "12-15" },
+    { id: "tirage_neutre", nom: "Tirage vertical prise neutre", series: 3, reps: "10-12" },
+    { id: "butterfly", nom: "Butterfly", series: 2, reps: "15-20", note: "À l'échec" },
+  ]},
+];
+
+const STORAGE_KEY = "fitnesslog-data";
+const DRAFT_KEY = "fitnesslog-draft";
+
+// ============ ÉTAT ============
+let data = { sessions: [], mesures: [] };
+let draft = null;
+let view = "home";
+let activeSeance = null;
+let storageOk = true;
+
+// ============ STOCKAGE (localStorage) ============
+function loadAll() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) data = JSON.parse(raw);
+    if (!Array.isArray(data.sessions)) data.sessions = [];
+    if (!Array.isArray(data.mesures)) data.mesures = [];
+    const dr = localStorage.getItem(DRAFT_KEY);
+    if (dr) {
+      const parsed = JSON.parse(dr);
+      if (parsed && parsed.seanceId) draft = parsed;
+    }
+    storageOk = true;
+  } catch (e) {
+    storageOk = false;
+  }
+}
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    storageOk = true;
+  } catch (e) {
+    storageOk = false;
+    toast("⚠️ Sauvegarde échouée, exporte tes données");
+  }
+  renderBanner();
+}
+function saveDraft() {
+  try {
+    if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch (e) { storageOk = false; renderBanner(); }
+}
+
+// ============ UTILITAIRES ============
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+}
+function topWeight(sets) {
+  let max = 0;
+  (sets || []).forEach(s => { const w = parseFloat(s.w); if (!isNaN(w) && w > max) max = w; });
+  return max;
+}
+function lastPerf(sessions, exoId) {
+  const sorted = [...sessions].sort((a, b) => new Date(b.date) - new Date(a.date));
+  for (const s of sorted) {
+    if (s.entries && s.entries[exoId] && s.entries[exoId].some(x => x.w || x.r)) {
+      return { sets: s.entries[exoId], date: s.date };
+    }
+  }
+  return null;
+}
+function deltaHtml(now, before) {
+  if (!before || !now) return "";
+  const d = now - before;
+  if (Math.abs(d) < 0.01) return '<span style="color:var(--mute);font-size:12px">=</span>';
+  const up = d > 0;
+  const val = Math.abs(d) % 1 === 0 ? Math.abs(d) : Math.abs(d).toFixed(1);
+  return `<span style="color:${up ? "var(--vert)" : "var(--rouge)"};font-size:12px;font-weight:700">${up ? "▲" : "▼"} ${val}</span>`;
+}
+function sparkline(points, color) {
+  if (!points || points.length < 2) return "";
+  const w = 120, h = 32, pad = 3;
+  const min = Math.min(...points), max = Math.max(...points);
+  const range = max - min || 1;
+  const coords = points.map((v, i) => {
+    const x = pad + (i / (points.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    return [x, y];
+  });
+  const pts = coords.map(c => c.join(",")).join(" ");
+  const lastC = coords[coords.length - 1];
+  return `<svg width="${w}" height="${h}" style="display:block;flex-shrink:0">
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lastC[0]}" cy="${lastC[1]}" r="3" fill="${color}"/></svg>`;
+}
+let toastTimer = null;
+function toast(msg) {
+  const z = document.getElementById("toast-zone");
+  z.innerHTML = `<div class="toast">${esc(msg)}</div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { z.innerHTML = ""; }, 2500);
+}
+
+// ============ ACTIONS ============
+function go(v) { view = v; render(); window.scrollTo(0, 0); }
+
+function startSeance(seanceId) {
+  const seance = PROGRAM.find(p => p.id === seanceId);
+  if (draft && draft.seanceId === seanceId) {
+    activeSeance = seance; go("log"); return;
+  }
+  const entries = {};
+  seance.exos.forEach(ex => {
+    entries[ex.id] = Array.from({ length: ex.series }, () => ({ w: "", r: "" }));
+  });
+  draft = { seanceId, date: new Date().toISOString(), entries, gainage: "", abdos: false };
+  saveDraft();
+  activeSeance = seance;
+  go("log");
+}
+function updateSet(exoId, idx, field, val) {
+  if (!draft) return;
+  draft.entries[exoId][idx][field] = field === "w" ? val.replace(",", ".") : val;
+  saveDraft();
+}
+function updateGainage(val) { if (draft) { draft.gainage = val; saveDraft(); } }
+function updateAbdos(checked) { if (draft) { draft.abdos = checked; saveDraft(); } }
+
+function finishSeance() {
+  const hasData = Object.values(draft.entries).some(sets => sets.some(s => s.w || s.r));
+  if (!hasData) { toast("Aucune série renseignée"); return; }
+  data.sessions.push({ id: "sess-" + Date.now(), ...draft });
+  saveData();
+  draft = null; saveDraft();
+  activeSeance = null;
+  go("home");
+  toast("Séance enregistrée 💪");
+}
+function abandonDraft() {
+  if (!confirm("Abandonner la séance en cours ? Les saisies seront perdues.")) return;
+  draft = null; saveDraft();
+  activeSeance = null;
+  go("home");
+}
+function deleteSession(id) {
+  if (!confirm("Supprimer cette séance de l'historique ?")) return;
+  data.sessions = data.sessions.filter(s => s.id !== id);
+  saveData();
+  render();
+  toast("Séance supprimée");
+}
+function addMesure() {
+  const p = document.getElementById("poids-input").value.replace(",", ".");
+  const t = document.getElementById("taille-input").value.replace(",", ".");
+  if (!p && !t) return;
+  data.mesures.push({
+    id: "m-" + Date.now(), date: new Date().toISOString(),
+    poids: p ? parseFloat(p) : null, taille: t ? parseFloat(t) : null,
+  });
+  saveData();
+  render();
+  toast("Mesure ajoutée");
+}
+function deleteMesure(id) {
+  data.mesures = data.mesures.filter(m => m.id !== id);
+  saveData();
+  render();
+}
+
+// ---- Export / Import ----
+function openExport() {
+  const modal = document.getElementById("modal-zone");
+  modal.innerHTML = `
+    <div class="modal-bg" onclick="closeModal(event)">
+      <div class="card" style="padding:18px;width:100%;max-width:480px" onclick="event.stopPropagation()">
+        <div class="display" style="font-size:20px;font-weight:800">Exporter tes données</div>
+        <div style="font-size:13px;color:var(--mute);margin-top:4px;line-height:1.4">Copie ce texte et garde-le dans tes notes. Il permet de tout restaurer via Importer.</div>
+        <textarea id="io-text" readonly onfocus="this.select()" style="height:160px;margin-top:12px;font-size:12px;font-family:monospace;text-align:left;resize:vertical">${esc(JSON.stringify(data))}</textarea>
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+          <button class="btn btn-outline" onclick="closeModal()">Fermer</button>
+          <button class="btn" onclick="copyExport()">Copier</button>
+        </div>
+      </div>
+    </div>`;
+}
+function copyExport() {
+  const ta = document.getElementById("io-text");
+  ta.select();
+  try {
+    navigator.clipboard.writeText(ta.value).then(
+      () => toast("Copié dans le presse-papiers ✓"),
+      () => { document.execCommand("copy"); toast("Copié ✓"); }
+    );
+  } catch (e) { document.execCommand("copy"); toast("Copié ✓"); }
+}
+function openImport() {
+  const modal = document.getElementById("modal-zone");
+  modal.innerHTML = `
+    <div class="modal-bg" onclick="closeModal(event)">
+      <div class="card" style="padding:18px;width:100%;max-width:480px" onclick="event.stopPropagation()">
+        <div class="display" style="font-size:20px;font-weight:800">Importer des données</div>
+        <div style="font-size:13px;color:var(--mute);margin-top:4px;line-height:1.4">Colle ici le texte d'un export précédent. Attention : cela remplace les données actuelles.</div>
+        <textarea id="io-text" style="height:160px;margin-top:12px;font-size:12px;font-family:monospace;text-align:left;resize:vertical" placeholder='{"sessions":[...],"mesures":[...]}'></textarea>
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+          <button class="btn btn-outline" onclick="closeModal()">Fermer</button>
+          <button class="btn" style="background:var(--vert)" onclick="doImport()">Restaurer</button>
+        </div>
+      </div>
+    </div>`;
+}
+function doImport() {
+  try {
+    const parsed = JSON.parse(document.getElementById("io-text").value);
+    if (!parsed || !Array.isArray(parsed.sessions)) throw new Error("format");
+    if (!Array.isArray(parsed.mesures)) parsed.mesures = [];
+    data = parsed;
+    saveData();
+    closeModal();
+    render();
+    toast("Données restaurées ✓");
+  } catch (e) {
+    toast("JSON invalide, vérifie le contenu collé");
+  }
+}
+function closeModal(ev) {
+  if (ev && ev.target !== ev.currentTarget) return;
+  document.getElementById("modal-zone").innerHTML = "";
+}
+
+// ============ VUES ============
+function headerHtml(title, sub) {
+  return `<div class="header">
+    <div class="eyebrow">FitnessLog · Recomposition</div>
+    <h1>${esc(title)}</h1>
+    ${sub ? `<div class="sub">${sub}</div>` : ""}
+  </div>`;
+}
+
+function renderHome() {
+  const count = data.sessions.length;
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  monday.setHours(0, 0, 0, 0);
+  const thisWeek = data.sessions.filter(s => new Date(s.date) >= monday).length;
+
+  let draftCard = "";
+  if (draft) {
+    const s = PROGRAM.find(p => p.id === draft.seanceId);
+    draftCard = `
+      <div class="card" style="border-left:5px solid ${s.color};padding:16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:700;font-size:15px">Séance en cours</div>
+          <div style="color:var(--mute);font-size:13px">${esc(s.focus)}</div>
+        </div>
+        <button class="btn" onclick="startSeance('${s.id}')">Reprendre</button>
+      </div>`;
+  }
+
+  const cards = PROGRAM.map(s => {
+    const done = [...data.sessions].reverse().find(x => x.seanceId === s.id);
+    return `
+      <button class="seance-card" onclick="startSeance('${s.id}')">
+        <div class="seance-bar" style="background:${s.color}"></div>
+        <div style="padding:16px;flex:1">
+          <div class="display" style="font-size:20px;font-weight:800">${esc(s.nom)}</div>
+          <div style="font-size:14px;font-weight:600">${esc(s.focus)}</div>
+          <div style="color:var(--mute);font-size:12px;margin-top:4px">${s.exos.length} exercices${done ? " · dernière fois : " + fmtDate(done.date) : " · jamais faite"}</div>
+        </div>
+        <div style="align-self:center;padding-right:16px;color:var(--mute);font-size:20px">›</div>
+      </button>`;
+  }).join("");
+
+  return `<div class="container">
+    ${headerHtml("Carnet d'entraînement", `${count} séance${count > 1 ? "s" : ""} enregistrée${count > 1 ? "s" : ""} · ${thisWeek}/4 cette semaine`)}
+    ${draftCard}
+    <div class="stack">${cards}</div>
+    <div class="card" style="padding:14px;margin-top:14px;font-size:13px;color:var(--mute);line-height:1.5">
+      Rappel commun : tapis incliné 15 min en ouverture, circuit abdos 5 min + gainage à l'échec en clôture. Le gainage se note en bas de chaque séance.
+    </div>
+    <div class="card" style="padding:14px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="font-size:13px;color:var(--mute);line-height:1.4"><b style="color:var(--ink)">Copie de secours</b><br>Exporte régulièrement tes données</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" style="padding:10px 14px;font-size:13px" onclick="openExport()">Exporter</button>
+        <button class="btn" style="padding:10px 14px;font-size:13px" onclick="openImport()">Importer</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderLog() {
+  const seance = activeSeance;
+  if (!seance || !draft) { view = "home"; return renderHome(); }
+
+  const exoBlocks = seance.exos.map(ex => {
+    const last = lastPerf(data.sessions, ex.id);
+    const sets = draft.entries[ex.id] || [];
+    const rows = sets.map((set, i) => {
+      const lastSet = last && last.sets[i];
+      const lastTxt = lastSet && (lastSet.w || lastSet.r) ? `${lastSet.w || "?"} kg × ${lastSet.r || "?"}` : "NC";
+      const nc = lastTxt === "NC";
+      return `
+        <div class="set-grid">
+          <div class="display" style="color:var(--mute);font-weight:800;font-size:14px;text-align:center">${i + 1}</div>
+          <div style="font-size:12px;font-weight:700;white-space:nowrap;color:${nc ? "#B9BEC4" : "var(--ink)"}">${esc(lastTxt)}</div>
+          <div class="input-wrap">
+            <input type="text" inputmode="decimal" placeholder="kg" value="${esc(set.w)}"
+              oninput="updateSet('${ex.id}',${i},'w',this.value)">
+            <span class="input-unit">kg</span>
+          </div>
+          <div class="input-wrap">
+            <input type="text" inputmode="numeric" placeholder="reps" value="${esc(set.r)}"
+              oninput="updateSet('${ex.id}',${i},'r',this.value)">
+            <span class="input-unit">reps</span>
+          </div>
+        </div>`;
+    }).join("");
+
+    return `
+      <div class="card" style="padding:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px">
+          <div style="font-weight:800;font-size:16px">${esc(ex.nom)}</div>
+          <div class="display" style="color:var(--mute);font-size:14px;font-weight:700">${ex.series} × ${ex.reps}</div>
+        </div>
+        ${ex.note ? `<div style="font-size:12px;color:var(--rouge);font-weight:600;margin-top:2px">${esc(ex.note)}</div>` : ""}
+        ${last ? `<div style="font-size:12px;color:var(--mute);margin-top:4px">Dernière séance : ${fmtDate(last.date)}</div>` : ""}
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+          <div class="set-grid">
+            <div></div>
+            <div class="set-header">Dernière fois</div>
+            <div class="set-header" style="text-align:center">Charge</div>
+            <div class="set-header" style="text-align:center">Reps</div>
+          </div>
+          ${rows}
+        </div>
+      </div>`;
+  }).join("");
+
+  const prevGainage = [...data.sessions].reverse().find(s => s.gainage);
+
+  return `<div class="container">
+    <div style="padding:24px 0 14px;display:flex;justify-content:space-between;align-items:flex-end">
+      <div>
+        <div class="display" style="font-size:13px;color:${seance.color};font-weight:800">${esc(seance.nom)}</div>
+        <h1 class="display" style="font-size:30px;font-weight:800;line-height:1.05">${esc(seance.focus)}</h1>
+      </div>
+      <button class="link-btn" style="font-size:13px" onclick="abandonDraft()">Annuler</button>
+    </div>
+    <div class="stack">
+      ${exoBlocks}
+      <div class="card" style="padding:16px">
+        <div style="font-weight:800;font-size:16px">Clôture de séance</div>
+        <label style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;cursor:pointer">
+          <input type="checkbox" ${draft.abdos ? "checked" : ""} onchange="updateAbdos(this.checked)" style="width:18px;height:18px">
+          Circuit abdos 5 min effectué
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin-top:10px">
+          <div style="font-size:14px;font-weight:600">Gainage (secondes)</div>
+          <div class="input-wrap">
+            <input type="text" inputmode="numeric" placeholder="${prevGainage ? esc(prevGainage.gainage) : "sec"}" value="${esc(draft.gainage)}"
+              oninput="updateGainage(this.value)">
+            <span class="input-unit">sec</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn" style="background:${seance.color};padding:16px;font-size:17px" onclick="finishSeance()">
+        Terminer et enregistrer la séance
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderHistory() {
+  const sorted = [...data.sessions].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const cards = sorted.map(sess => {
+    const seance = PROGRAM.find(p => p.id === sess.seanceId);
+    const lines = Object.entries(sess.entries).map(([exoId, sets]) => {
+      const filled = sets.filter(s => s.w || s.r);
+      if (filled.length === 0) return "";
+      const exo = seance ? seance.exos.find(e => e.id === exoId) : null;
+      const prevSessions = data.sessions.filter(s => new Date(s.date) < new Date(sess.date));
+      const prev = lastPerf(prevSessions, exoId);
+      return `
+        <div style="display:flex;justify-content:space-between;font-size:13px;gap:8px">
+          <span style="font-weight:600;flex-shrink:0">${esc(exo ? exo.nom : exoId)}</span>
+          <span style="color:var(--mute);text-align:right">
+            ${filled.map(s => `${esc(s.w || "?")}×${esc(s.r || "?")}`).join(" · ")}
+            ${deltaHtml(topWeight(sets), prev ? topWeight(prev.sets) : null)}
+          </span>
+        </div>`;
+    }).join("");
+    return `
+      <div class="card" style="display:flex;padding:0">
+        <div class="seance-bar" style="background:${seance ? seance.color : "var(--ink)"}"></div>
+        <div style="padding:14px;flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <div style="font-weight:800;font-size:15px">${esc(seance ? seance.focus : sess.seanceId)}</div>
+            <div class="display" style="color:var(--mute);font-size:13px;font-weight:700">${fmtDate(sess.date)}</div>
+          </div>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">
+            ${lines}
+            ${sess.gainage ? `<div style="font-size:13px;color:var(--mute)">Gainage : <b style="color:var(--ink)">${esc(sess.gainage)} sec</b>${sess.abdos ? " · abdos ✓" : ""}</div>` : ""}
+          </div>
+          <button class="link-btn" style="margin-top:8px" onclick="deleteSession('${sess.id}')">Supprimer</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  return `<div class="container">
+    ${headerHtml("Historique", sorted.length === 0 ? "Aucune séance enregistrée pour l'instant" : "")}
+    <div class="stack">${cards}</div>
+  </div>`;
+}
+
+function renderProgression() {
+  const allExos = [];
+  PROGRAM.forEach(s => s.exos.forEach(e => {
+    if (!allExos.find(x => x.id === e.id)) allExos.push({ ...e, color: s.color });
+  }));
+  const sorted = [...data.sessions].sort((a, b) => new Date(a.date) - new Date(b.date));
+  const cards = allExos.map(ex => {
+    const points = sorted
+      .filter(s => s.entries[ex.id] && topWeight(s.entries[ex.id]) > 0)
+      .map(s => topWeight(s.entries[ex.id]));
+    if (points.length === 0) return "";
+    const best = Math.max(...points);
+    const last = points[points.length - 1];
+    const first = points[0];
+    return `
+      <div class="card" style="padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:14px">${esc(ex.nom)}</div>
+          <div style="font-size:12px;color:var(--mute);margin-top:2px">
+            Record : <b style="color:var(--ink)">${best} kg</b> · Dernier : ${last} kg ${deltaHtml(last, first !== last ? first : null)}
+          </div>
+        </div>
+        ${sparkline(points, ex.color)}
+      </div>`;
+  }).join("");
+
+  return `<div class="container">
+    ${headerHtml("Progression", "Charge maximale par séance, exercice par exercice")}
+    <div class="stack" style="gap:10px">
+      ${cards || `<div class="card" style="padding:20px;color:var(--mute);font-size:14px;text-align:center">Les courbes apparaîtront après tes premières séances enregistrées.</div>`}
+    </div>
+  </div>`;
+}
+
+function renderMesures() {
+  const sorted = [...data.mesures].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const rows = sorted.map((m, i) => {
+    const prev = sorted[i + 1];
+    return `
+      <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+        <div class="display" style="color:var(--mute);font-size:13px;font-weight:700">${fmtDate(m.date)}</div>
+        <div style="display:flex;gap:16px;align-items:center">
+          ${m.poids != null ? `<span style="font-weight:700;font-size:14px">${m.poids} kg ${deltaHtml(m.poids, prev ? prev.poids : null)}</span>` : ""}
+          ${m.taille != null ? `<span style="font-weight:700;font-size:14px;color:var(--mute)">${m.taille} cm ${deltaHtml(m.taille, prev ? prev.taille : null)}</span>` : ""}
+          <button class="link-btn" style="text-decoration:none;font-size:14px" onclick="deleteMesure('${m.id}')">✕</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  return `<div class="container">
+    ${headerHtml("Mesures", "Poids et tour de taille, à noter 1 à 2 fois par semaine")}
+    <div class="card" style="padding:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end">
+        <div>
+          <div style="font-size:12px;color:var(--mute);font-weight:700;margin-bottom:4px">POIDS (kg)</div>
+          <input type="text" id="poids-input" inputmode="decimal" placeholder="78.4">
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--mute);font-weight:700;margin-bottom:4px">TAILLE (cm)</div>
+          <input type="text" id="taille-input" inputmode="decimal" placeholder="88">
+        </div>
+        <button class="btn" onclick="addMesure()">Ajouter</button>
+      </div>
+    </div>
+    <div class="stack" style="margin-top:12px;gap:8px">${rows}</div>
+    ${sorted.length > 1 ? `<div class="card" style="padding:14px;margin-top:12px;font-size:13px;color:var(--mute);line-height:1.5">
+      Objectif recomposition : perte lente (0,2 à 0,4 kg/semaine max) ou poids stable avec tour de taille qui diminue. Si le poids chute plus vite, remonte les calories.
+    </div>` : ""}
+  </div>`;
+}
+
+// ============ RENDU ============
+function renderBanner() {
+  document.getElementById("banner").innerHTML = storageOk ? "" : `
+    <div style="background:var(--rouge);color:#fff;padding:10px 16px;font-size:13px;font-weight:600;text-align:center">
+      ⚠️ Stockage local inaccessible : tes saisies risquent de ne pas être conservées. Exporte tes données par sécurité.
+    </div>`;
+}
+function renderNav() {
+  const nav = document.getElementById("nav");
+  if (view === "log") { nav.style.display = "none"; return; }
+  nav.style.display = "flex";
+  const items = [["home", "Séances"], ["history", "Historique"], ["progression", "Progression"], ["mesures", "Mesures"]];
+  nav.innerHTML = items.map(([v, label]) =>
+    `<button class="${view === v ? "active" : ""}" onclick="go('${v}')">${label}</button>`
+  ).join("");
+}
+function render() {
+  const app = document.getElementById("app");
+  if (view === "home") app.innerHTML = renderHome();
+  else if (view === "log") app.innerHTML = renderLog();
+  else if (view === "history") app.innerHTML = renderHistory();
+  else if (view === "progression") app.innerHTML = renderProgression();
+  else if (view === "mesures") app.innerHTML = renderMesures();
+  renderNav();
+  renderBanner();
+}
+
+// ============ INIT ============
+loadAll();
+render();
+</script>
+</body>
+</html>
